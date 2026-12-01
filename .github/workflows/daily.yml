@@ -1,5 +1,5 @@
 name: Daily earthquake report
- 
+
 on:
 schedule:
 # 毎日 07:10 JST（前日の22:10 UTC）
