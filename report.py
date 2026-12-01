@@ -21,15 +21,15 @@ def download(url):
 
 def find_text(root, element_name):
     element = root.find(".//{*}" + element_name)
-    if element *s None or not element.text:
-      * return ""
-    return element.text*strip()
+    if element is None or not element.text:
+        return ""
+    return element.text.strip()
 
 
-def parse_magnitude(valu*):
+def parse_magnitude(value):
     try:
-        return float(v*lue)
-    except (TypeError, ValueE*ror):
+        return float(value)
+    except (TypeError, ValueError):
         return None
 
 
@@ -61,137 +61,141 @@ def main():
         link = entry.find("{*}link")
         url = link.get("href") if link is not None else None
 
-        if not url or "_VXSE53_* not in url:
-            continue
-*        try:
-            root = ET*fromstring(download(url))
-        *   origin_text = find_text(root, "*riginTime")
-            origin_tim* = datetime.fromisoformat(
-       *        origin_text.replace("Z", "*00:00")
-            ).astimezone(J*T)
-        except Exception as err*r:
-            print("skip", url, *rror)
+        if not url or "_VXSE53_" not in url:
             continue
 
-      * if origin_time.date() != target_d*te:
+        try:
+            root = ET.fromstring(download(url))
+            origin_text = find_text(root, "OriginTime")
+            origin_time = datetime.fromisoformat(
+                origin_text.replace("Z", "+00:00")
+            ).astimezone(JST)
+        except Exception as error:
+            print("skip", url, error)
             continue
 
-        *vent_id = find_text(root, "EventID*) or origin_text
+        if origin_time.date() != target_date:
+            continue
+
+        event_id = find_text(root, "EventID") or origin_text
 
         events[event_id] = {
-            "time": or*gin_time,
-            "place": fin*_text(root, "Name") or "不明",
-     *      "magnitude": find_text(root,*"Magnitude") or "-",
-            "*aximum_intensity": find_text(root,*"MaxInt") or "-",
+            "time": origin_time,
+            "place": find_text(root, "Name") or "不明",
+            "magnitude": find_text(root, "Magnitude") or "-",
+            "maximum_intensity": find_text(root, "MaxInt") or "-",
         }
 
-    e*ent_list = sorted(
-        events.*alues(),
-        key=lambda event:*event["time"],
+    event_list = sorted(
+        events.values(),
+        key=lambda event: event["time"],
     )
 
-    m5_count*= sum(
+    m5_count = sum(
         1
-        for event*in event_list
-        if parse_mag*itude(event["magnitude"]) is not N*ne
-        and parse_magnitude(eve*t["magnitude"]) >= 5.0
+        for event in event_list
+        if parse_magnitude(event["magnitude"]) is not None
+        and parse_magnitude(event["magnitude"]) >= 5.0
     )
 
-    *ntensity3_count = sum(
+    intensity3_count = sum(
         1
- *      for event in event_list
-    *   if intensity_rank(event["maximum_intensity"]) >= 3
+        for event in event_list
+        if intensity_rank(event["maximum_intensity"]) >= 3
     )
 
-    magn*tude_events = [
+    magnitude_events = [
         event
         for event in event_list
         if parse_magnitude(event["magnitude"]) is not None
     ]
 
-    largest*= max(
+    largest = max(
         magnitude_events,
- *      key=lambda event: parse_magn*tude(event["magnitude"]),
-        *efault=None,
+        key=lambda event: parse_magnitude(event["magnitude"]),
+        default=None,
     )
 
-    if largest*is None:
-        largest_text = "-*
+    if largest is None:
+        largest_text = "-"
     else:
-        largest_text = *
+        largest_text = (
             "M"
-            + htm*.escape(largest["magnitude"])
-    *       + " "
-            + html.es*ape(largest["place"])
+            + html.escape(largest["magnitude"])
+            + " "
+            + html.escape(largest["place"])
         )
 
- *  rows = "".join(
+    rows = "".join(
         "<tr>"
- *      f"<td>{event['time']:%H:%M}<*td>"
-        f"<td>{html.escape(ev*nt['place'])}</td>"
-        f"<td>*html.escape(event['magnitude'])}</*d>"
-        f"<td>{html.escape(eve*t['maximum_intensity'])}</td>"
-   *    "</tr>"
-        for event in e*ent_list
+        f"<td>{event['time']:%H:%M}</td>"
+        f"<td>{html.escape(event['place'])}</td>"
+        f"<td>{html.escape(event['magnitude'])}</td>"
+        f"<td>{html.escape(event['maximum_intensity'])}</td>"
+        "</tr>"
+        for event in event_list
     )
 
     if not rows:
- *      rows = '<tr><td colspan="4">*象情報なし</td></tr>'
+        rows = '<tr><td colspan="4">対象情報なし</td></tr>'
 
-    page = f'''<*doctype html>
+    page = f'''<!doctype html>
 <html lang="ja">
-<he*d>
+<head>
 <meta charset="utf-8">
-<meta na*e="viewport" content="width=device*width, initial-scale=1">
-<title>{t*rget_date} 地震活動日報</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{target_date} 地震活動日報</title>
 <style>
-*ody {{
-  font-family: system-ui, s*ns-serif;
+body {{
+  font-family: system-ui, sans-serif;
   max-width: 1000px;
-  m*rgin: auto;
+  margin: auto;
   padding: 20px;
-  lin*-height: 1.5;
+  line-height: 1.5;
   color: #17202a;
-}}*.cards {{
+}}
+.cards {{
   display: grid;
-  grid-*emplate-columns: repeat(auto-fit, *inmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
-}*
+}}
 .card {{
   background: #eef3f8;
- *border-radius: 12px;
-  padding: 16*x;
+  border-radius: 12px;
+  padding: 16px;
 }}
 .warning {{
-  background: #f*f3cd;
+  background: #fff3cd;
 }}
 .label {{
-  display: bloc*;
+  display: block;
   margin-bottom: 6px;
-  font-wei*ht: 700;
-}}
-.number {{
-  font-size* 1.5rem;
   font-weight: 700;
 }}
-ta*le {{
-  border-collapse: collapse;*  width: 100%;
-  margin-top: 24px;*}}
+.number {{
+  font-size: 1.5rem;
+  font-weight: 700;
+}}
+table {{
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 24px;
+}}
 th, td {{
-  border-bottom: 1px *olid #ddd;
+  border-bottom: 1px solid #ddd;
   padding: 9px;
-  text-*lign: left;
+  text-align: left;
 }}
 th {{
-  background:*#f7f7f7;
+  background: #f7f7f7;
 }}
 small {{
-  color: #555*
+  color: #555;
 }}
 </style>
 </head>
 <body>
-<h1>地震*動日報 {target_date}</h1>
+<h1>地震活動日報 {target_date}</h1>
 
 <div class="cards">
   <div class="card">
