@@ -60,14 +60,15 @@ def main():
     for entry in feed.findall(".//{*}entry"):
         entry_title = find_text(entry, "title")
 
-        if "【震源・震度情報】" not in entry_title:
-            continue
-
         link = entry.find("{*}link")
         url = link.get("href") if link is not None else None
 
-        if not url:
+        if not url or "_VXSE53_" not in url:
             continue
+
+        if "遠地地震に関する情報" in entry_title:
+            continue
+        
         try:
             root = ET.fromstring(download(url))
             origin_text = find_text(root, "OriginTime")
