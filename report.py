@@ -235,7 +235,7 @@ small {{
 
 <p>
 <small>
-出典：気象庁 防災情報XML「震源・震度情報」
+出典：<a href="https://www.data.jma.go.jp/developer/xml/feed/eqvol_l.xml">気象庁防災情報XML「震源・震度情報」</a>
 </small>
 </p>
 </body>
