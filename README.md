@@ -11,6 +11,7 @@ PCでも常設サーバーでもなく、GitHub Actionsの一時的なUbuntuマ�
 5. `https://ユーザー名.github.io/earthquake-daily/` を開く。
 
 以後、毎日07:10 JSTに前日分を生成します。schedule実行は数分以上遅れる場合があります。
+
 出力確認：https://Masanori-K.github.io/earthquake-daily/
 
 ## 対象
