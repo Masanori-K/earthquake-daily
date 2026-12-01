@@ -59,7 +59,7 @@ def main():
 
     for entry in feed.findall(".//{*}entry"):
         link = entry.find("{*}link")
-        url = link.get("href") if link is not None else No*e
+        url = link.get("href") if link is not None else None
 
         if not url or "_VXSE53_* not in url:
             continue
