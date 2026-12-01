@@ -1,34 +1,294 @@
 #!/usr/bin/env python3
-import html, urllib.request, xml.etree.ElementTree as ET
+
+import html
+import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-JST=timezone(timedelta(hours=9)); FEED='https://www.data.jma.go.jp/developer/xml/feed/eqvol_l.xml'; OUT=Path('docs')
-def get(url):
-    req=urllib.request.Request(url,headers={'User-Agent':'earthquake-daily-report/1.0'})
-    with urllib.request.urlopen(req,timeout=30) as r: return r.read()
-def txt(root,name):
-    e=root.find('.//{*}'+name); return e.text.strip() if e is not None and e.text else ''
+
+
+JST = timezone(timedelta(hours=9))
+
+FEED_URL = (
+    "https://www.data.jma.go.jp/developer/xml/feed/eqvol_l.xml"
+)
+
+OUTPUT_DIRECTORY = Path("docs")
+
+
+def download(url):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "earthquake-daily-report/1.0"
+        },
+    )
+
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
+
+
+def find_text(root, element_name):
+    element = root.find(".//{*}" + element_name)
+
+    if element is None or not element.text:
+        return ""
+
+    return element.text.strip()
+
+
+def magnitude_as_float(event):
+    try:
+        return float(event["magnitude"])
+    except (TypeError, ValueError):
+        return None
+
+
+def intensity_rank(intensity):
+    ranks = {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5-": 5,
+        "5弱": 5,
+        "5+": 6,
+        "5強": 6,
+        "6-": 7,
+        "6弱": 7,
+        "6+": 8,
+        "6強": 8,
+        "7": 9,
+    }
+
+    return ranks.get(str(intensity), 0)
+
+
 def main():
-    target=(datetime.now(JST)-timedelta(days=1)).date(); feed=ET.fromstring(get(FEED)); events={}
-    for entry in feed.findall('.//{*}entry'):
-        link = entry.find('{*}link')
-        url = link.get('href') if link is not None else None
-        if not url or '_VXSE53_' not in url: continue
-        if not url: continue
-        try: root=ET.fromstring(get(url)); origin=txt(root,'OriginTime'); dt=datetime.fromisoformat(origin.replace('Z','+00:00')).astimezone(JST)
-        except Exception as e: print('skip',url,e); continue
-        if dt.date()!=target: continue
-        eid=txt(root,'EventID') or origin; place=txt(root,'Name') or '不明'; mag=txt(root,'Magnitude') or '-'; maxint=txt(root,'MaxInt') or '-'
-        events[eid]={'time':dt,'place':place,'mag':mag,'maxint':maxint}
-    rows=sorted(events.values(),key=lambda x:x['time'])
-    def mf(x):
-        try:return float(x['mag'])
-        except:return -99
-    maxeq=max(rows,key=mf,default=None); maxtext='-' if not maxeq else 'M%s %s'%(html.escape(maxeq['mag']),html.escape(maxeq['place']))
-    tbody=''.join('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'%(e['time'].strftime('%H:%M'),html.escape(e['place']),html.escape(e['mag']),html.escape(e['maxint'])) for e in rows) or '<tr><td colspan="4">対象情報なし</td></tr>'
-    page='''<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{d} 地震日報</title><style>body{{font-family:system-ui,sans-serif;max-width:900px;margin:auto;padding:20px}}.cards{{display:flex;gap:12px;flex-wrap:wrap}}.card{{background:#eef3f8;border-radius:12px;padding:16px;min-width:180px}}table{{border-collapse:collapse;width:100%;margin-top:20px}}th,td{{border-bottom:1px solid #ddd;padding:9px;text-align:left}}</style><h1>地震活動日報 {d}</h1><div class="cards"><div class="card"><b>情報発表地震</b><br>{n}件</div><div class="card"><b>最大規模</b><br>{mx}</div></div><table><thead><tr><th>時刻(JST)</th><th>震央地名</th><th>M</th><th>最大震度</th></tr></thead><tbody>{rows}</tbody></table><p><small>出典: 気象庁 防災情報XML「震源・震度情報」。微小地震を含む全震源カタログではありません。</small></p></html>'''.format(d=target,n=len(rows),mx=maxtext,rows=tbody)
-    OUT.mkdir(exist_ok=True); (OUT/(str(target)+'.html')).write_text(page,encoding='utf-8')
-    files=sorted(OUT.glob('20??-??-??.html'),reverse=True); links=''.join('<li><a href="%s">%s</a></li>'%(f.name,f.stem) for f in files[:365])
-    (OUT/'index.html').write_text('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>地震活動日報</title><style>body{font-family:system-ui,sans-serif;max-width:700px;margin:auto;padding:20px}li{margin:8px}</style><h1>地震活動日報</h1><p><a href="%s.html">最新日報: %s</a></p><h2>履歴</h2><ul>%s</ul></html>'%(target,target,links),encoding='utf-8')
-    print('generated',target,len(rows),'events')
-if __name__=='__main__': main()
+    target_date = (
+        datetime.now(JST) - timedelta(days=1)
+    ).date()
+
+    feed = ET.fromstring(download(FEED_URL))
+
+    events = {}
+
+    for entry in feed.findall(".//{*}entry"):
+        link = entry.find("{*}link")
+
+        if link is None:
+            continue
+
+        url = link.get("href")
+
+        if not url or "_VXSE53_" not in url:
+            continue
+
+        try:
+            root = ET.fromstring(download(url))
+
+            origin_time_text = find_text(
+                root,
+                "OriginTime",
+            )
+
+            origin_time = datetime.fromisoformat(
+                origin_time_text.replace(
+                    "Z",
+                    "+00:00",
+                )
+            ).astimezone(JST)
+
+        except Exception as error:
+            print("skip", url, error)
+            continue
+
+        if origin_time.date() != target_date:
+            continue
+
+        event_id = (
+            find_text(root, "EventID")
+            or origin_time_text
+        )
+
+        place = (
+            find_text(root, "Name")
+            or "不明"
+        )
+
+        magnitude = (
+            find_text(root, "Magnitude")
+            or "-"
+        )
+
+        maximum_intensity = (
+            find_text(root, "MaxInt")
+            or "-"
+        )
+
+        events[event_id] = {
+            "time": origin_time,
+            "place": place,
+            "magnitude": magnitude,
+            "maximum_intensity": maximum_intensity,
+        }
+
+    event_list = sorted(
+        events.values(),
+        key=lambda event: event["time"],
+    )
+
+    magnitude_5_or_higher_count = sum(
+        1
+        for event in event_list
+        if magnitude_as_float(event) is not None
+        and magnitude_as_float(event) >= 5.0
+    )
+
+    intensity_3_or_higher_count = sum(
+        1
+        for event in event_list
+        if intensity_rank(
+            event["maximum_intensity"]
+        ) >= 3
+    )
+
+    events_with_magnitude = [
+        event
+        for event in event_list
+        if magnitude_as_float(event) is not None
+    ]
+
+    largest_event = max(
+        events_with_magnitude,
+        key=magnitude_as_float,
+        default=None,
+    )
+
+    if largest_event is None:
+        largest_event_text = "-"
+    else:
+        largest_event_text = (
+            "M"
+            + html.escape(
+                largest_event["magnitude"]
+            )
+            + " "
+            + html.escape(
+                largest_event["place"]
+            )
+        )
+
+    table_rows = ""
+
+    for event in event_list:
+        table_rows += (
+            "<tr>"
+            "<td>"
+            + event["time"].strftime("%H:%M")
+            + "</td>"
+            "<td>"
+            + html.escape(event["place"])
+            + "</td>"
+            "<td>"
+            + html.escape(event["magnitude"])
+            + "</td>"
+            "<td>"
+            + html.escape(
+                event["maximum_intensity"]
+            )
+            + "</td>"
+            "</tr>"
+        )
+
+    if not table_rows:
+        table_rows = (
+            '<tr>'
+            '<td colspan="4">'
+            '対象情報なし'
+            '</td>'
+            '</tr>'
+        )
+
+    page = f"""<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta
+    name="viewport"
+    content="width=device-width"
+  >
+  <title>{target_date} 地震活動日報</title>
+
+  <style>
+    body {{
+      font-family: system-ui, sans-serif;
+      max-width: 1000px;
+      margin: auto;
+      padding: 20px;
+      line-height: 1.5;
+      color: #17202a;
+    }}
+
+    h1 {{
+      margin-bottom: 20px;
+    }}
+
+    .cards {{
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }}
+
+    .card {{
+      background: #eef3f8;
+      border-radius: 12px;
+      padding: 16px;
+    }}
+
+    .card strong {{
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }}
+
+    .number {{
+      font-size: 1.65rem;
+      font-weight: 700;
+    }}
+
+    .warning {{
+      background: #fff3cd;
+    }}
+
+    table {{
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 24px;
+    }}
+
+    th,
+    td {{
+      border-bottom: 1px solid #dddddd;
+      padding: 9px;
+      text-align: left;
+    }}
+
+    th {{
+      background: #f7f7f7;
+    }}
+
+    small {{
+      color: #555555;
+    }}
+
+    @media (max-width: 600px) {{
+      th,
+      td {{
+        padding: 7px 5px;
+        font-size: 0.9rem;
+      }}
+    }}
+  </style>
+</head>
