@@ -225,7 +225,7 @@ small {{
   <th>時刻（JST）</th>
   <th>震央地名</th>
   <th>M</th>
-  <th>最大震度</th>
+  <th>最大<br>震度</th>
 </tr>
 </thead>
 <tbody>
