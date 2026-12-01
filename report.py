@@ -148,7 +148,7 @@ def main():
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{target_date} 地震活動日報</title>
+<title>{target_date} 近地地震活動日報</title>
 <style>
 body {{
   font-family: system-ui, sans-serif;
