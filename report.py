@@ -66,6 +66,14 @@ def main():
         
         try:
             root = ET.fromstring(download(url))
+            xml_title = find_text(root, "Title")
+            if "遠地地震に関する情報" in xml_title:
+                print(
+                    "exclude distant earthquake:",
+                    xml_title,
+                    url,
+                )
+                continue
             origin_text = find_text(root, "OriginTime")
             origin_time = datetime.fromisoformat(
                 origin_text.replace("Z", "+00:00")
