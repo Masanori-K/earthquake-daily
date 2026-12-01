@@ -212,7 +212,7 @@ small {{
 </style>
 </head>
 <body>
-<h1>{target_date}の地震</h1>
+<h1>{target_date}の近地地震</h1>
 
 <div class="cards">
   <div class="card">
