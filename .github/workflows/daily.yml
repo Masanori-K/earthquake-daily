@@ -1,73 +1,83 @@
 name: Daily earthquake report
 
 "on":
-  workflow_dispatch:
+  workflow_dispatch: {}
   schedule:
     - cron: "10 22 * * *"
 
 permissions:
   contents: write
-* pages: write
+  pages: write
   id-token: write
 
-c*ncurrency:
-  group: earthquake-dai*y
+concurrency:
+  group: earthquake-daily
   cancel-in-progress: false
 
-job*:
+jobs:
   build-and-deploy:
-    runs-on:*ubuntu-latest
+    runs-on: ubuntu-latest
 
     environment:
-  *   name: github-pages
-      url: $*{ steps.deployment.outputs.page_ur* }}
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Chec*out repository
-        uses: actio*s/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-      *   ref: main
-          fetch-depth* 0
+          ref: main
+          fetch-depth: 0
 
-      - name: Update local bra*ch
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Generate earthquake report
+        run: python report.py
+
+      - name: Save report history
         shell: bash
-        run* |
-          git pull --rebase ori*in main
-
-      - name: Set up Pyth*n
-        uses: actions/setup-pyth*n@v5
-        with:
-          pytho*-version: "3.13"
-
-      - name: Ge*erate earthquake report
-        ru*: python report.py
-
-      - name: *ave generated report
-        shell* bash
         run: |
-          set*-e
+          set -e
 
-          git config user.name*"github-actions[bot]"
-          gi* config user.email "41898282+githu*-actions[bot]@users.noreply.github*com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add docs
 
-    *     if git diff --cached --quiet
-*         then
-            echo "No*new report to save."
-          els*
-            git commit -m "Add ea*thquake report $(date -u +%Y-%m-%d*"
-            git pull --rebase or*gin main
-            git push orig*n HEAD:main
+          if git diff --cached --quiet; then
+            echo "No new report to save."
+          else
+            git commit -m "Add daily earthquake report"
+
+            for attempt in 1 2 3 4 5; do
+              git fetch origin main
+              git rebase origin/main
+
+              if git push origin HEAD:main; then
+                echo "Report history saved."
+                break
+              fi
+
+              if [ "$attempt" -eq 5 ]; then
+                echo "Push failed after five attempts."
+                exit 1
+              fi
+
+              sleep 5
+            done
           fi
 
-      - *ame: Configure GitHub Pages
-      * uses: actions/configure-pages@v5
-*      - name: Upload generated web*ite
-        uses: actions/upload-p*ges-artifact@v3
-        with:
-    *     path: docs
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
-      - name: Dep*oy to GitHub Pages
-        id: dep*oyment
-        uses: actions/deplo*-pages@v4
+      - name: Upload generated website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
