@@ -1,88 +1,47 @@
 name: Daily earthquake report
-**on":
-  workflow_dispatch: {}
-  sc**dule:
+
+"on":
+  workflow_dispatch:
+  schedule:
     - cron: "10 22 * * *"
 
-***missions:
-  contents: write
-  pa***: write
+permissions:
+  contents: read
+  pages: write
   id-token: write
 
-concu***ncy:
-  group: earthquake-daily-m***
+concurrency:
+  group: github-pages
   cancel-in-progress: true
 
-job***  build-deploy:
-    runs-on: ubu***-latest
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
 
     environment:
-      ***e: github-pages
-      url: ${{ s***s.deployment.outputs.page_url }}***   steps:
-      - name: Checkout***pository
-        uses: actions/c***kout@v4
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          ***: main
-          fetch-depth: 0
-***    - name: Set up Python
-      ***ses: actions/setup-python@v5
-   ***  with:
-          python-version***3.13"
+          python-version: "3.13"
 
-      - name: Generate re***t
+      - name: Generate earthquake report
         run: python report.py
-***    - name: Commit generated rep***
-        shell: bash
-        run***
-          set -e
 
-          git***nfig user.name "github-actions[bot]"
-          git config user.emai***41898282+github-actions[bot]@use***noreply.github.com"
-
-          g***add docs
-
-          if git diff ***ached --quiet; then
-            ***o "No generated changes."
-      *** else
-            git commit -m ***d daily earthquake report"
-     ***  fi
-
-      - name: Push generat***report
-        shell: bash
-     ***run: |
-          set -e
-
-       ***if git log -1 --pretty=%B | grep*** "^Add daily earthquake report$"***hen
-            for attempt in 1***3 4 5
-            do
-           ***git fetch origin main
-          *** git rebase origin/main
-
-       ***    if git push origin HEAD:main***            then
-               ***ho "Push succeeded."
-           ***  exit 0
-              fi
-
-     ***      if [ "$attempt" -eq 5 ]
-  ***         then
-                ec***"Push failed after five attempts."
-                exit 1
-              fi
-
-              sleep 5
-            done
-          else
-            echo "Nothing to push."
-          fi
-
-      - name: Configure Pages
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Pages artifact
+      - name: Upload generated website
         uses: actions/upload-pages-artifact@v3
         with:
           path: docs
 
-      - name: Deploy Pages
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
