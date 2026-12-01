@@ -11,8 +11,9 @@ def txt(root,name):
 def main():
     target=(datetime.now(JST)-timedelta(days=1)).date(); feed=ET.fromstring(get(FEED)); events={}
     for entry in feed.findall('.//{*}entry'):
-        if '震源・震度情報' not in txt(entry,'title'): continue
-        link=entry.find('{*}link'); url=link.get('href') if link is not None else None
+        link = entry.find('{*}link')
+        url = link.get('href') if link is not None else None
+        if not url or '_VXSE53_' not in url: continue
         if not url: continue
         try: root=ET.fromstring(get(url)); origin=txt(root,'OriginTime'); dt=datetime.fromisoformat(origin.replace('Z','+00:00')).astimezone(JST)
         except Exception as e: print('skip',url,e); continue
