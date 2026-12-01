@@ -122,7 +122,7 @@ def main():
         largest_text = (
             "M"
             + html.escape(largest["magnitude"])
-            + " "
+            + "<br>"
             + html.escape(largest["place"])
         )
 
