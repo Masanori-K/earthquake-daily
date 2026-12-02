@@ -12,10 +12,7 @@ PCでも常設サーバーでもなく、GitHub Actionsの一時的なUbuntuマ�
 
 以後、毎日0500JSTに前日分を生成します。schedule実行は数分以上遅れる場合があります。
 
-出力確認：https://Masanori-K.github.io/earthquake-daily/
-/reports/yyyy-mm-dd.html(VXSE53)
-/catalog/yyyy-mm-dd.html (暫定震源)
-/index.html
+出力確認：https://Masanori-K.github.io/earthquake-daily/index.html
 
 ## 対象
 気象庁 防災情報XMLの「震源・震度情報」(VXSE53)と震源リスト
