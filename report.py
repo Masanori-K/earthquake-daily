@@ -83,6 +83,17 @@ def build_previous_day(target):
         if origin.date() != target:
             continue
         event_id = find_text(root, "EventID") or origin_text
+        
+        hypocenter_name_element = root.find(
+            ".//{*}Earthquake/{*}Hypocenter/{*}Area/{*}Name"
+        )
+        hypocenter_name = (
+            hypocenter_name_element.text.strip()
+            if hypocenter_name_element is not None
+            and hypocenter_name_element.text
+            else "不明"
+        )
+
         events[event_id] = {
             "time": origin, "place": find_text(root, "Name") or "不明",
             "mag": find_text(root, "Magnitude") or "-",
