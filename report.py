@@ -1,232 +1,87 @@
 #!/usr/bin/env python3
-import html
-import re
-import urllib.error
-import urllib.request
+import html, math, re, urllib.request, urllib.error
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from html.parser import HTMLParser
 from pathlib import Path
 
-JST = timezone(timedelta(hours=9))
-XML_FEED_URL = "https://www.data.jma.go.jp/developer/xml/feed/eqvol_l.xml"
-CATALOG_URL = "https://www.data.jma.go.jp/eqev/data/daily_map/{date}.html"
-OUTPUT = Path("docs")
-REPORTS = OUTPUT / "reports"
-CATALOG = OUTPUT / "catalog"
-USER_AGENT = "earthquake-daily-report/2.0"
+JST=timezone(timedelta(hours=9)); OUT=Path('docs')
+FEED='https://www.data.jma.go.jp/developer/xml/feed/eqvol_l.xml'
+CAT='https://www.data.jma.go.jp/eqev/data/daily_map/{date}.html'
 
+def get(url):
+ r=urllib.request.Request(url,headers={'User-Agent':'earthquake-daily-report/2.0'})
+ with urllib.request.urlopen(r,timeout=40) as x:return x.read()
+def txt(root,name):
+ e=root.find('.//{*}'+name); return e.text.strip() if e is not None and e.text else ''
+def mag(v):
+ try:return float(v)
+ except:return None
+def irank(v):
+ return {'1':1,'2':2,'3':3,'4':4,'5-':5,'5弱':5,'5+':6,'5強':6,'6-':7,'6弱':7,'6+':8,'6強':8,'7':9}.get(str(v),0)
+def shell(title,body):
+ return f'''<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title><style>body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:980px;margin:auto;padding:24px;color:#172033;background:#f5f7fb}}a{{color:#075fc7}}.card{{background:#fff;border:1px solid #dfe5ef;border-radius:12px;padding:18px;margin:16px 0}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}}.metric{{background:#eef4fb;border-radius:9px;padding:12px}}.metric strong{{display:block;font-size:1.3rem;margin-top:4px}}table{{width:100%;border-collapse:collapse}}th,td{{padding:8px;border-bottom:1px solid #e3e7ed;text-align:left}}th{{background:#eef4fb}}.note{{color:#586174;font-size:.9rem}}.warn{{background:#fff7dc;border-left:4px solid #d99a00;padding:12px}}</style></head><body>{body}</body></html>'''
 
-def download(url):
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+def xml_events(day):
+ root=ET.fromstring(get(FEED)); events={}
+ for entry in root.findall('.//{*}entry'):
+  link=entry.find('{*}link'); url=link.get('href') if link is not None else None
+  if not url or '_VXSE53_' not in url:continue
+  try:
+   x=ET.fromstring(get(url)); h=x.find('.//{*}Head/{*}Title'); title=h.text.strip() if h is not None and h.text else ''
+   if '遠地地震に関する情報' in title:continue
+   ot=txt(x,'OriginTime'); t=datetime.fromisoformat(ot.replace('Z','+00:00')).astimezone(JST)
+  except Exception as e: print('skip XML',url,e);continue
+  if t.date()!=day:continue
+  events[txt(x,'EventID') or ot]={'time':t,'place':txt(x,'Name') or '不明','m':txt(x,'Magnitude') or '-','i':txt(x,'MaxInt') or '-'}
+ return sorted(events.values(),key=lambda x:x['time'])
 
+LINE=re.compile(r"^\s*(\d{4})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2}:\d{2})\s+([0-9.]+)\s+(\d{1,2})°\s*([0-9.]+)'([NS])\s+(\d{1,3})°\s*([0-9.]+)'([EW])\s+(\d+)\s+(-|[-+]?[0-9.]+)\s+(.+?)\s*$")
+def parse_catalog(raw,day):
+ s=raw.decode('utf-8','replace'); m=re.search(r'<pre[^>]*>(.*?)</pre>',s,re.I|re.S); s=m.group(1) if m else s
+ s=re.sub(r'<(?:br|/p|/div|/li|/tr)[^>]*>','\n',s,flags=re.I); s=html.unescape(re.sub(r'<[^>]+>','',s)).replace('\u3000',' ')
+ out=[]
+ for line in s.splitlines():
+  q=LINE.match(line)
+  if not q:continue
+  y,mo,d,hm,sec,lad,lam,lah,lod,lom,loh,dep,mv,place=q.groups()
+  if (int(y),int(mo),int(d))!=(day.year,day.month,day.day):continue
+  out.append({'time':hm,'depth':int(dep),'m':None if mv=='-' else float(mv),'place':place.strip()})
+ if not out:raise ValueError('震源リストを解析できませんでした')
+ return out
 
-def find_text(root, name):
-    element = root.find(".//{*}" + name)
-    return element.text.strip() if element is not None and element.text else ""
+def stats(ms):
+ bins=Counter(round(x,1) for x in ms); mc=min(x for x,n in bins.items() if n==max(bins.values()))
+ use=[x for x in ms if x>=mc-1e-9]
+ b=err=None
+ if len(use)>=50:
+  den=sum(use)/len(use)-(mc-.05)
+  if den>0:
+   b=math.log10(math.e)/den; mean=sum(use)/len(use)
+   err=2.30*b*b*math.sqrt(sum((x-mean)**2 for x in use)/(len(use)*(len(use)-1)))
+ energy=sum(10**(4.8+1.5*x) for x in ms); meq=(math.log10(energy)-4.8)/1.5
+ return mc,b,err,len(use),energy,meq
 
+def report_page(day,events):
+ ms=[mag(e['m']) for e in events]; ms=[x for x in ms if x is not None]
+ mx=max(events,key=lambda e:mag(e['m']) or -99,default=None); rows=''.join(f"<tr><td>{e['time']:%H:%M}</td><td>{html.escape(e['place'])}</td><td>{e['m']}</td><td>{e['i']}</td></tr>" for e in events) or '<tr><td colspan=4>対象情報なし</td></tr>'
+ body=f'''<p><a href="../index.html">← トップ</a></p><h1>{day}の地震速報集計</h1><div class="grid"><div class="metric">情報発表地震<strong>{len(events)}件</strong></div><div class="metric">M5以上<strong>{sum(x>=5 for x in ms)}件</strong></div><div class="metric">最大震度3以上<strong>{sum(irank(e['i'])>=3 for e in events)}件</strong></div><div class="metric">最大規模<strong>{('M'+mx['m']+' '+html.escape(mx['place'])) if mx else '-'}</strong></div></div><div class="card"><table><tr><th>時刻</th><th>震央地名</th><th>M</th><th>最大震度</th></tr>{rows}</table></div><p class="note">気象庁 防災情報XML。遠地地震に関する情報は除外。</p>'''
+ p=OUT/'reports';p.mkdir(parents=True,exist_ok=True);(p/f'{day}.html').write_text(shell(str(day),body),encoding='utf-8')
 
-def number(value):
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def intensity_rank(value):
-    return {
-        "1": 1, "2": 2, "3": 3, "4": 4,
-        "5-": 5, "5弱": 5, "5+": 6, "5強": 6,
-        "6-": 7, "6弱": 7, "6+": 8, "6強": 8, "7": 9,
-    }.get(str(value), 0)
-
-
-def page_shell(title, body):
-    return f'''<!doctype html>
-<html lang="ja"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title>
-<style>
-body{{font-family:system-ui,sans-serif;max-width:1100px;margin:auto;padding:20px;line-height:1.55;color:#17202a}}
-a{{color:#075fa8}}.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}}
-.card{{background:#eef3f8;border-radius:12px;padding:15px}}.warn{{background:#fff3cd}}.label{{display:block;font-weight:700;font-size:.92rem}}
-.value{{font-size:1.45rem;font-weight:700}}table{{border-collapse:collapse;width:100%;margin-top:22px}}th,td{{border-bottom:1px solid #ddd;padding:8px;text-align:left}}th{{background:#f6f7f8}}
-.note{{color:#555;font-size:.88rem}}.grid{{display:grid;grid-template-columns:1fr 1fr;gap:22px}}@media(max-width:700px){{.grid{{grid-template-columns:1fr}}th,td{{font-size:.87rem;padding:6px 4px}}}}
-</style></head><body>{body}</body></html>'''
-
-
-def build_previous_day(target):
-    feed = ET.fromstring(download(XML_FEED_URL))
-    events = {}
-    excluded = 0
-    for entry in feed.findall(".//{*}entry"):
-        link = entry.find("{*}link")
-        url = link.get("href") if link is not None else None
-        if not url or "_VXSE53_" not in url:
-            continue
-        try:
-            root = ET.fromstring(download(url))
-            info_name = find_text(root, "InfoKindName")
-            head_title_el = root.find(".//{*}Head/{*}Title")
-            head_title = head_title_el.text.strip() if head_title_el is not None and head_title_el.text else ""
-            if "遠地地震" in info_name or "遠地地震" in head_title:
-                excluded += 1
-                continue
-            origin_text = find_text(root, "OriginTime")
-            origin = datetime.fromisoformat(origin_text.replace("Z", "+00:00")).astimezone(JST)
-        except Exception as error:
-            print("XML skip:", url, error)
-            continue
-        if origin.date() != target:
-            continue
-        event_id = find_text(root, "EventID") or origin_text
-        
-        hypocenter_name_element = root.find(
-            ".//{*}Earthquake/{*}Hypocenter/{*}Area/{*}Name"
-        )
-        hypocenter_name = (
-            hypocenter_name_element.text.strip()
-            if hypocenter_name_element is not None
-            and hypocenter_name_element.text
-            else "不明"
-        )
-
-        events[event_id] = {
-            "time": origin, "place": find_text(root, "Name") or "不明",
-            "mag": find_text(root, "Magnitude") or "-",
-            "intensity": find_text(root, "MaxInt") or "-",
-        }
-
-    items = sorted(events.values(), key=lambda event: event["time"])
-    m5 = sum(1 for event in items if number(event["mag"]) is not None and number(event["mag"]) >= 5)
-    i3 = sum(1 for event in items if intensity_rank(event["intensity"]) >= 3)
-    measured = [event for event in items if number(event["mag"]) is not None]
-    largest = max(measured, key=lambda event: number(event["mag"]), default=None)
-    largest_text = "-" if largest is None else f'M{html.escape(largest["mag"])}<br>{html.escape(largest["place"])}'
-    rows = "".join(
-        f'<tr><td>{e["time"]:%H:%M}</td><td>{html.escape(e["place"])}</td><td>{html.escape(e["mag"])}</td><td>{html.escape(e["intensity"])}</td></tr>'
-        for e in items
-    ) or '<tr><td colspan="4">対象情報なし</td></tr>'
-    body = f'''<p><a href="../index.html">トップへ戻る</a></p><h1>{target} 前日の地震情報</h1>
-<div class="cards"><div class="card"><span class="label">情報発表地震</span><span class="value">{len(items)}件</span></div>
-<div class="card"><span class="label">最大規模</span><span class="value">{largest_text}</span></div>
-<div class="card warn"><span class="label">M5.0以上</span><span class="value">{m5}件</span></div>
-<div class="card warn"><span class="label">最大震度3以上</span><span class="value">{i3}件</span></div></div>
-<table><thead><tr><th>時刻（JST）</th><th>震央地名</th><th>M</th><th>最大震度</th></tr></thead><tbody>{rows}</tbody></table>
-<p class="note">出典：<a href="{XML_FEED_URL}">気象庁防災情報XML</a>。遠地地震に関する情報は除外しています。</p>'''
-    REPORTS.mkdir(parents=True, exist_ok=True)
-    filename = REPORTS / f"{target}.html"
-    filename.write_text(page_shell(f"{target} 前日の地震情報", body), encoding="utf-8")
-    print(f"previous day: {target}, {len(items)} events, distant excluded={excluded}")
-    return {"date": target, "count": len(items), "m5": m5, "i3": i3, "largest": largest_text, "file": filename.name}
-
-
-class TextExtractor(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.parts = []
-    def handle_data(self, data):
-        self.parts.append(data)
-    def text(self):
-        return "".join(self.parts)
-
-
-CATALOG_ROW = re.compile(
-    r"^\s*(\d{4})\s+(\d{1,2})\s+(\d{1,2})\s+(\d{1,2}:\d{2})\s+([\d.]+)\s+"
-    r"(\d+)°\s*([\d.]+)[′']N\s+(\d+)°\s*([\d.]+)[′']E\s+"
-    r"(-?\d+)\s+(-|[-+]?\d+(?:\.\d+)?)\s+(.+?)\s*$"
-)
-
-
-def parse_catalog(raw):
-    parser = TextExtractor()
-    parser.feed(raw.decode("utf-8", errors="replace"))
-    text = parser.text().replace("\u00a0", " ").replace("\r", "")
-    events = []
-    for line in text.split("\n"):
-        match = CATALOG_ROW.match(re.sub(r"[ \t]+", " ", line))
-        if not match:
-            continue
-        year, month, day, hm, sec, latd, latm, lond, lonm, depth, mag, place = match.groups()
-        events.append({
-            "time": f"{hm}:{float(sec):04.1f}",
-            "latitude": float(latd) + float(latm) / 60,
-            "longitude": float(lond) + float(lonm) / 60,
-            "depth": int(depth), "mag": mag, "place": place.strip(),
-        })
-    return events
-
-
-def build_catalog(target):
-    source_url = CATALOG_URL.format(date=target.strftime("%Y%m%d"))
-    try:
-        items = parse_catalog(download(source_url))
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            print("catalog unavailable:", target, source_url)
-            return None
-        raise
-    if not items:
-        print("catalog parse returned zero rows:", target, source_url)
-        return None
-
-    def count_at_least(threshold):
-        return sum(1 for event in items if number(event["mag"]) is not None and number(event["mag"]) >= threshold)
-
-    measured = [event for event in items if number(event["mag"]) is not None]
-    largest = max(measured, key=lambda event: number(event["mag"]), default=None)
-    largest_text = "-" if largest is None else f'M{html.escape(largest["mag"])}<br>{html.escape(largest["place"])}'
-    deep = sum(1 for event in items if event["depth"] >= 100)
-    areas = Counter(event["place"] for event in items).most_common(10)
-    area_rows = "".join(f"<tr><td>{rank}</td><td>{html.escape(place)}</td><td>{count}</td></tr>" for rank, (place, count) in enumerate(areas, 1))
-    notable = sorted(measured, key=lambda event: number(event["mag"]), reverse=True)[:30]
-    event_rows = "".join(
-        f'<tr><td>{e["time"]}</td><td>{html.escape(e["place"])}</td><td>{html.escape(e["mag"])}</td><td>{e["depth"]}</td><td>{e["latitude"]:.2f}</td><td>{e["longitude"]:.2f}</td></tr>'
-        for e in notable
-    )
-    body = f'''<p><a href="../index.html">トップへ戻る</a></p><h1>{target} 震源活動</h1>
-<div class="cards"><div class="card"><span class="label">全震源</span><span class="value">{len(items)}件</span></div>
-<div class="card"><span class="label">M1.0以上</span><span class="value">{count_at_least(1)}件</span></div>
-<div class="card"><span class="label">M2.0以上</span><span class="value">{count_at_least(2)}件</span></div>
-<div class="card warn"><span class="label">M3.0以上</span><span class="value">{count_at_least(3)}件</span></div>
-<div class="card warn"><span class="label">M5.0以上</span><span class="value">{count_at_least(5)}件</span></div>
-<div class="card"><span class="label">最大規模</span><span class="value">{largest_text}</span></div>
-<div class="card"><span class="label">深さ100km以上</span><span class="value">{deep}件</span></div></div>
-<div class="grid"><section><h2>震央地名別 上位10</h2><table><thead><tr><th>順位</th><th>震央地名</th><th>件数</th></tr></thead><tbody>{area_rows}</tbody></table></section>
-<section><h2>マグニチュード上位30</h2><table><thead><tr><th>時刻</th><th>震央地名</th><th>M</th><th>深さ</th><th>緯度</th><th>経度</th></tr></thead><tbody>{event_rows}</tbody></table></section></div>
-<p class="note">出典：<a href="{source_url}">気象庁「震源リスト」</a>。震源位置とマグニチュードは暫定値で、変更される場合があります。M未決定（-）は全震源数には含め、M別件数から除外しています。</p>'''
-    CATALOG.mkdir(parents=True, exist_ok=True)
-    filename = CATALOG / f"{target}.html"
-    filename.write_text(page_shell(f"{target} 震源活動", body), encoding="utf-8")
-    print(f"catalog: {target}, {len(items)} events")
-    return {"date": target, "count": len(items), "m1": count_at_least(1), "m2": count_at_least(2), "m3": count_at_least(3), "m5": count_at_least(5), "largest": largest_text, "file": filename.name}
-
-
-def history_links(directory, prefix):
-    files = sorted(directory.glob("20??-??-??.html"), reverse=True)[:31] if directory.exists() else []
-    return "".join(f'<li><a href="{prefix}/{file.name}">{file.stem}</a></li>' for file in files)
-
-
-def build_index(report, catalog):
-    catalog_card = '<div class="card"><span class="label">震源活動</span><span class="value">取得待ち</span></div>'
-    if catalog:
-        catalog_card = f'''<div class="card"><span class="label">2日前の震源活動 {catalog["date"]}</span><span class="value">全{catalog["count"]}件</span><p>M3以上 {catalog["m3"]}件 / M5以上 {catalog["m5"]}件</p><p><a href="catalog/{catalog["file"]}">詳細を見る</a></p></div>'''
-    body = f'''<h1>地震活動日報</h1><div class="cards">
-<div class="card"><span class="label">前日の地震情報 {report["date"]}</span><span class="value">{report["count"]}件</span><p>M5以上 {report["m5"]}件 / 最大震度3以上 {report["i3"]}件</p><p><a href="reports/{report["file"]}">詳細を見る</a></p></div>
-{catalog_card}</div><div class="grid"><section><h2>前日情報の履歴</h2><ul>{history_links(REPORTS, "reports")}</ul></section><section><h2>震源活動の履歴</h2><ul>{history_links(CATALOG, "catalog")}</ul></section></div>'''
-    OUTPUT.mkdir(exist_ok=True)
-    (OUTPUT / "index.html").write_text(page_shell("地震活動日報", body), encoding="utf-8")
-
+def catalog_page(day,recs):
+ ms=[r['m'] for r in recs if r['m'] is not None];mc,b,be,n,en,meq=stats(ms);mx=max((r for r in recs if r['m'] is not None),key=lambda r:r['m']);places=Counter(r['place'] for r in recs)
+ exp=int(math.floor(math.log10(en))); et=f'{en/10**exp:.2f} × 10<sup>{exp}</sup> J'; bt=f'{b:.2f} ± {be:.2f}' if b is not None else '標本不足'
+ ranks=''.join(f'<tr><td>{html.escape(k)}</td><td>{v}</td></tr>' for k,v in places.most_common(10))
+ body=f'''<p><a href="../index.html">← トップ</a></p><h1>{day}の震源活動</h1><div class="grid"><div class="metric">全震源<strong>{len(recs)}件</strong></div><div class="metric">M1以上<strong>{sum(x>=1 for x in ms)}件</strong></div><div class="metric">M3以上<strong>{sum(x>=3 for x in ms)}件</strong></div><div class="metric">最大規模<strong>M{mx['m']:.1f} {html.escape(mx['place'])}</strong></div></div><h2>地震活動指標</h2><div class="grid"><div class="metric">日合計相当規模<strong>M{meq:.2f}</strong></div><div class="metric">推定合計エネルギー<strong>{et}</strong></div><div class="metric">完全性マグニチュード Mc<strong>{mc:.1f}</strong></div><div class="metric">b値<strong>{bt}</strong></div><div class="metric">b値標本数<strong>{n}件</strong></div></div><p class="warn">b値は当日全国分、Maximum Curvature法のMc以上で計算し、50件未満なら表示しません。地震予測値ではありません。</p><div class="card"><h2>震央地名別 上位10</h2><table><tr><th>震央地名</th><th>件数</th></tr>{ranks}</table></div><p class="note">エネルギーは log10 E[J] = 4.8 + 1.5M による概算。震源とMは暫定値。</p>'''
+ p=OUT/'catalog';p.mkdir(parents=True,exist_ok=True);(p/f'{day}.html').write_text(shell(str(day),body),encoding='utf-8')
+ return {'count':len(recs),'max':f"M{mx['m']:.1f} {html.escape(mx['place'])}",'b':b,'meq':meq}
 
 def main():
-    now = datetime.now(JST)
-    report = build_previous_day((now - timedelta(days=1)).date())
-    catalog = build_catalog((now - timedelta(days=2)).date())
-    build_index(report, catalog)
-
-
-if __name__ == "__main__":
-    main()
+ now=datetime.now(JST);rd=(now-timedelta(days=1)).date();cd=(now-timedelta(days=2)).date();events=xml_events(rd);report_page(rd,events); summary=None
+ try:summary=catalog_page(cd,parse_catalog(get(CAT.format(date=cd.strftime('%Y%m%d'))),cd))
+ except Exception as e:print('warning: catalog not generated:',e)
+ cb=''
+ if summary:
+  bt=f"{summary['b']:.2f}" if summary['b'] is not None else '標本不足';cb=f'''<div class="card"><h2>震源活動 {cd}</h2><div class="grid"><div class="metric">全震源<strong>{summary['count']}件</strong></div><div class="metric">最大規模<strong>{summary['max']}</strong></div><div class="metric">日合計相当規模<strong>M{summary['meq']:.2f}</strong></div><div class="metric">b値<strong>{bt}</strong></div></div><p><a href="catalog/{cd}.html">詳細を見る</a></p></div>'''
+ body=f'''<h1>地震活動日報</h1><div class="card"><h2>前日速報 {rd}</h2><p>情報発表地震：<strong>{len(events)}件</strong></p><p><a href="reports/{rd}.html">詳細を見る</a></p></div>{cb}<p class="note">速報と震源カタログは対象日が異なります。</p>''';OUT.mkdir(exist_ok=True);(OUT/'index.html').write_text(shell('地震活動日報',body),encoding='utf-8')
+if __name__=='__main__':main()
