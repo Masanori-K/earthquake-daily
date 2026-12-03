@@ -242,7 +242,7 @@ def catalog_page(day, recs, past_counts, failures):
 
     ranks = "".join(
         f"<tr><td>{html.escape(place)}</td><td>{count}</td></tr>"
-        for place, count in st["places"].most_common(10)
+        for place, count in st["places"].most_common(5)
     )
 
     warning = ""
@@ -269,7 +269,7 @@ def catalog_page(day, recs, past_counts, failures):
 </div>
 {warning}
 <p class="note">日合計相当規模は各地震の放出エネルギーを合算した単一地震相当のM。最大地震寄与率は総エネルギーに占める最大地震1個の割合。活動集中度は全震源に占める最多震央地名の割合。30日平均比は当日の全震源数を直前30日の日平均件数で除した値。</p>
-<div class="card"><h2>震央地名別 上位10</h2><table>
+<div class="card"><h2>震央地名別 上位5地点</h2><table>
 <tr><th>震央地名</th><th>件数</th></tr>{ranks}
 </table></div>
 <p class="note">エネルギーは log10 E[J] = 4.8 + 1.5M による概算。震源とMは暫定値（<a href="https://www.data.jma.go.jp/eqev/data/daily_map/index.html">気象庁震源リスト</a>）。</p>'''
