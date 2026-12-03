@@ -323,7 +323,7 @@ def main():
             else ""
         )
         cb = f'''<div class="card">
-<h2>震源活動 {cd}</h2>
+<h2>地震活動 {cd}</h2>
 <div class="grid">
 <div class="metric">全震源<strong>{summary['count']}件</strong></div>
 <div class="metric">M0.7以上<strong>{summary['m1']}件</strong></div>
@@ -349,7 +349,7 @@ def main():
 <p><a href="reports/{rd}.html">詳細を見る</a></p>
 </div>
 {cb}
-<p class="note">速報と震源カタログは対象日が異なります。</p>'''
+<p class="note">速報と地震活動は対象日が異なります。</p>'''
 
     OUT.mkdir(exist_ok=True)
     (OUT / "index.html").write_text(
