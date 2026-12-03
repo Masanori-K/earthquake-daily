@@ -281,7 +281,7 @@ def catalog_page(day, recs, past_counts, failures):
     return {
         "count": len(recs),
         "m1": sum(x >= 0.7 for x in ms),
-        "m3": sum(x >= 1.7 for x in ms),
+        "m2": sum(x >= 1.7 for x in ms),
         "max": f"M{mx['m']:.1f} {html.escape(mx['place'])}",
         "meq": st["meq"],
         "max_energy_ratio": st["max_energy_ratio"],
@@ -327,7 +327,7 @@ def main():
 <div class="grid">
 <div class="metric">全震源<strong>{summary['count']}件</strong></div>
 <div class="metric">M0.7以上<strong>{summary['m1']}件</strong></div>
-<div class="metric">M1.7以上<strong>{summary['m3']}件</strong></div>
+<div class="metric">M1.7以上<strong>{summary['m2']}件</strong></div>
 <div class="metric">最大規模<strong>{summary['max']}</strong></div>
 </div>
 <!--
