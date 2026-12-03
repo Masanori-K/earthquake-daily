@@ -63,7 +63,7 @@ def shell(title, body):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)}</title>
 <style>
-body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:980px;margin:auto;padding:24px;color:#172033;background:#f5f7fb}}
+body{{font-family:-apple-system,BlinkMacSystemFont,"Times New Roman",sans-serif;max-width:980px;margin:auto;padding:24px;color:#172033;background:#f5f7fb}}
 a{{color:#075fc7}}
 .card{{background:#fff;border:1px solid #dfe5ef;border-radius:12px;padding:18px;margin:16px 0}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}}
