@@ -256,8 +256,8 @@ def catalog_page(day, recs, past_counts, failures):
 <h1>{day}の震源活動</h1>
 <div class="grid">
 <div class="metric">全震源<strong>{len(recs)}件</strong></div>
-<div class="metric">M1以上<strong>{sum(x >= 1 for x in ms)}件</strong></div>
-<div class="metric">M3以上<strong>{sum(x >= 3 for x in ms)}件</strong></div>
+<div class="metric">M0.7以上<strong>{sum(x >= 0.7 for x in ms)}件</strong></div>
+<div class="metric">M1.7以上<strong>{sum(x >= 1.7 for x in ms)}件</strong></div>
 <div class="metric">最大規模<strong>M{mx['m']:.1f} {html.escape(mx['place'])}</strong></div>
 </div>
 <h2>地震活動指標</h2>
@@ -280,8 +280,8 @@ def catalog_page(day, recs, past_counts, failures):
 
     return {
         "count": len(recs),
-        "m1": sum(x >= 1 for x in ms),
-        "m3": sum(x >= 3 for x in ms),
+        "m1": sum(x >= 0.7 for x in ms),
+        "m3": sum(x >= 1.7 for x in ms),
         "max": f"M{mx['m']:.1f} {html.escape(mx['place'])}",
         "meq": st["meq"],
         "max_energy_ratio": st["max_energy_ratio"],
@@ -326,10 +326,11 @@ def main():
 <h2>震源活動 {cd}</h2>
 <div class="grid">
 <div class="metric">全震源<strong>{summary['count']}件</strong></div>
-<div class="metric">M1以上<strong>{summary['m1']}件</strong></div>
-<div class="metric">M3以上<strong>{summary['m3']}件</strong></div>
+<div class="metric">M0.7以上<strong>{summary['m1']}件</strong></div>
+<div class="metric">M1.7以上<strong>{summary['m3']}件</strong></div>
 <div class="metric">最大規模<strong>{summary['max']}</strong></div>
 </div>
+<!--
 <h3>地震活動指標</h3>
 <div class="grid">
 <div class="metric">日合計相当規模<strong>M{summary['meq']:.2f}</strong></div>
@@ -337,6 +338,7 @@ def main():
 <div class="metric">活動集中度<strong>{summary['concentration']:.1f}%</strong><span>{summary['top_place']} {summary['top_count']}件</span></div>
 <div class="metric">30日平均比<strong>{ratio_text}</strong><span>{ratio_sub}</span></div>
 </div>
+-->
 <p><a href="catalog/{cd}.html">詳細を見る</a></p>
 </div>'''
 
