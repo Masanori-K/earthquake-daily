@@ -93,7 +93,14 @@ def xml_events(day):
             x = ET.fromstring(get(url))
             h = x.find(".//{*}Head/{*}Title")
             title = h.text.strip() if h is not None and h.text else ""
-            if "遠地地震に関する情報" in title:
+            h = x.find(".//{*}Head/{*}Title")
+            title = h.text.strip() if h is not None and h.text else ""
+            info_kind_name = txt(x, "InfoKindName")
+            
+            if (
+                "遠地地震" in title
+                or "遠地地震" in info_kind_name
+            ):
                 continue
             ot = txt(x, "OriginTime")
             t = datetime.fromisoformat(ot.replace("Z", "+00:00")).astimezone(JST)
