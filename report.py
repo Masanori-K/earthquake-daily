@@ -102,9 +102,20 @@ def xml_events(day):
             continue
         if t.date() != day:
             continue
+        hypocenter_name_element = x.find(
+            ".//{*}Earthquake/{*}Hypocenter/{*}Area/{*}Name"
+        )
+        
+        hypocenter_name = (
+            hypocenter_name_element.text.strip()
+            if hypocenter_name_element is not None
+            and hypocenter_name_element.text
+            else "不明"
+        )
+        
         events[txt(x, "EventID") or ot] = {
             "time": t,
-            "place": txt(x, "Name") or "不明",
+            "place": hypocenter_name,
             "m": txt(x, "Magnitude") or "-",
             "i": txt(x, "MaxInt") or "-",
         }
