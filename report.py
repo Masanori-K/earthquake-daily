@@ -128,7 +128,7 @@ def xml_events(day):
                     "０１２３４５６７８９ｋｍ",
                     "0123456789km"
                 ))
-               if "ごく浅い" in desc2:
+                if "ごく浅い" in desc2:
                     depth = "ごく浅い"
                 else:
                     m = re.search(r"深さ\s*([0-9]+)\s*km", desc2)
