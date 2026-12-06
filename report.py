@@ -119,7 +119,17 @@ def xml_events(day):
             and hypocenter_name_element.text
             else "不明"
         )
-
+        
+        coord = x.find(
+            ".//{*}Earthquake/{*}Hypocenter/{*}Area/{*}Coordinate"
+        )
+        depth = "-"
+        if coord is not None:
+            desc = coord.get("description", "")
+            m = re.search(r"深さ\s*(\d+)km", desc)
+            if m:
+                depth = f"{m.group(1)}km"
+                
         events[txt(x, "EventID") or ot] = {
             "time": t,
             "place": hypocenter_name,
@@ -220,6 +230,7 @@ def report_page(day, events):
         f"<tr>"
         f"<td>{e['time']:%H:%M}</td>"
         f"<td>{html.escape(e['place'])}</td>"
+        f"<td>{e['depth']}</td>"
         f"<td>{e['m']}</td>"
         f"<td>{e['i']}</td>"
         f"</tr>"
