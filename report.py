@@ -120,9 +120,7 @@ def xml_events(day):
             else "不明"
         )
         
-        coord = x.find(
-            ".//{*}Earthquake/{*}Hypocenter/{*}Area/{*}Coordinate"
-        )
+        coord = x.find(".//{*}Coordinate")
         depth = "-"
         if coord is not None:
             desc = coord.get("description", "")
@@ -235,7 +233,7 @@ def report_page(day, events):
         f"<td>{e['i']}</td>"
         f"</tr>"
         for e in events
-    ) or "<tr><td colspan=\"4\">対象情報なし</td></tr>"
+    ) or "<tr><td colspan=\"5\">対象情報なし</td></tr>"
 
     max_text = f"M{mx['m']} {html.escape(mx['place'])}" if mx else "-"
     body = f'''<p><a href="../index.html">← トップ</a></p>
