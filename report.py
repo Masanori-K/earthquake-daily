@@ -120,9 +120,12 @@ def xml_events(day):
             else "不明"
         )
         
+        depth = txt(x, "Depth")
+
         events[txt(x, "EventID") or ot] = {
             "time": t,
             "place": hypocenter_name,
+            "depth": depth,
             "m": txt(x, "Magnitude") or "-",
             "i": txt(x, "MaxInt") or "-",
         }
@@ -231,7 +234,7 @@ def report_page(day, events):
 <div class="metric">最大規模<strong>{max_text}</strong></div>
 </div>
 <div class="card"><table>
-<tr><th>時刻</th><th>震央地名</th><th>M</th><th>最大震度</th></tr>{rows}
+<tr><th>時刻</th><th>震央地名</th><th>深さ</th><th>M</th><th>最大震度</th></tr>{rows}
 </table></div>
 <p class="note"><a href="{FEED}">気象庁防災情報XML</a>。遠地地震に関する情報は除外。</p>'''
 
