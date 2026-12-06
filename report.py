@@ -120,13 +120,13 @@ def xml_events(day):
             else "不明"
         )
         
-        coord = x.find(".//{*}Coordinate")
+        xml_text = get(url).decode("utf-8", "ignore")
+        
+        m = re.search(r'深さ\s*([0-9]+)km', xml_text)
+        
         depth = "-"
-        if coord is not None:
-            desc = coord.get("description", "")
-            m = re.search(r"深さ\s*(\d+)km", desc)
-            if m:
-                depth = f"{m.group(1)}km"
+        if m:
+            depth = f"{m.group(1)}km"
                 
         events[txt(x, "EventID") or ot] = {
             "time": t,
