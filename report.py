@@ -218,16 +218,16 @@ def report_page(day, events):
     ms = [mag(e["m"]) for e in events]
     ms = [x for x in ms if x is not None]
     mx = max(events, key=lambda e: mag(e["m"]) or -99, default=None)
-rows = "".join(
-    f"<tr>"
-    f"<td>{e['time']:%H:%M}</td>"
-    f"<td>{html.escape(e['place'])}</td>"
-    f"<td>{e['depth']}km</td>"
-    f"<td>{e['m']}</td>"
-    f"<td>{e['i']}</td>"
-    f"</tr>"
-    for e in events
-) or "<tr><td colspan=\"4\">対象情報なし</td></tr>"
+    rows = "".join(
+        f"<tr>"
+        f"<td>{e['time']:%H:%M}</td>"
+        f"<td>{html.escape(e['place'])}</td>"
+        f"<td>{e['depth']}km</td>"
+        f"<td>{e['m']}</td>"
+        f"<td>{e['i']}</td>"
+        f"</tr>"
+        for e in events
+    ) or "<tr><td colspan=\"4\">対象情報なし</td></tr>"
 
     max_text = f"M{mx['m']} {html.escape(mx['place'])}" if mx else "-"
     body = f'''<p><a href="../index.html">← トップ</a></p>
