@@ -124,6 +124,10 @@ def xml_events(day):
         for elem in x.iter():
             if elem.tag.endswith("Coordinate"):
                 desc = elem.get("description", "")
+                desc = desc.translate(str.maketrans(
+                    "０１２３４５６７８９ｋｍ",
+                    "0123456789km"
+                ))
                 m = re.search(
                     r"(深さ\s*[０-９0-9]+km|ごく浅い)",
                     desc
