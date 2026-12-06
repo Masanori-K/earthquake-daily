@@ -119,8 +119,6 @@ def xml_events(day):
             and hypocenter_name_element.text
             else "不明"
         )
-        
-        depth = txt(x, "Depth")
 
         events[txt(x, "EventID") or ot] = {
             "time": t,
@@ -222,7 +220,6 @@ def report_page(day, events):
         f"<tr>"
         f"<td>{e['time']:%H:%M}</td>"
         f"<td>{html.escape(e['place'])}</td>"
-        f"<td>{e['depth']}km</td>"
         f"<td>{e['m']}</td>"
         f"<td>{e['i']}</td>"
         f"</tr>"
