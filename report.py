@@ -119,14 +119,18 @@ def xml_events(day):
             and hypocenter_name_element.text
             else "不明"
         )
-        
-        coord = x.find(".//{*}Coordinate")
+
         depth = "-"
-        if coord is not None:
-            desc = coord.get("description", "")
-            m = re.search(r"(深さ\s*\d+km|ごく浅い)", desc)
-            if m:
-                depth = m.group(1)
+        for elem in x.iter():
+            if elem.tag.endswith("Coordinate"):
+                desc = elem.get("description", "")
+                m = re.search(
+                    r"(深さ\s*[０-９0-9]+km|ごく浅い)",
+                    desc
+                )        
+                if m:
+                    depth = m.group(1)
+                    break
                 
         events[txt(x, "EventID") or ot] = {
             "time": t,
